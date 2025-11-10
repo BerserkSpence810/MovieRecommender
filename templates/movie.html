@@ -1,50 +1,230 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ movie.title }}</title>
     <style>
         body {
             font-family: Arial, sans-serif;
-            max-width: 1000px;
-            margin: 20px auto;
+            max-width: 1200px;
+            margin: 0 auto;
             padding: 20px;
+            background-color: #f5f5f5;
         }
 
-        .movie-detail {
+        .movie-container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .movie-header {
             display: flex;
             gap: 30px;
+            margin-bottom: 30px;
         }
 
-        .movie-detail img {
+        .movie-poster {
             width: 300px;
-            height: auto;
+            border-radius: 8px;
         }
 
-        .movie-info h1 {
-            margin-top: 0;
+        .movie-info {
+            flex: 1;
         }
 
-        .back-link {
-            display: inline-block;
+        .rating-form {
+            background-color: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 30px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        .form-group textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        .btn-submit {
+            background-color: #27ae60;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+        }
+
+        .btn-submit:hover {
+            background-color: #229954;
+        }
+
+        .success-message {
+            background-color: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            display: none;
+        }
+
+        nav {
             margin-bottom: 20px;
+        }
+
+        nav a {
+            color: #3498db;
+            text-decoration: none;
+            margin-right: 15px;
         }
     </style>
 </head>
 
 <body>
-    <a href="/" class="back-link">← Back to Search</a>
-    <div class="movie-detail">
-        {% if movie.poster_path %}
-        <img src="https://image.tmdb.org/t/p/w300{{ movie.poster_path }}" alt="{{ movie.title }}">
-        {% endif %}
-        <div class="movie-info">
-            <h1>{{ movie.title }}</h1>
-            <p><strong>Release Date:</strong> {{ movie.release_date }}</p>
-            <p><strong>Rating:</strong> {{ movie.vote_average }}/10</p>
-            <p><strong>Overview:</strong> {{ movie.overview }}</p>
+    <nav>
+        <a href="/">← Back to Home</a>
+        <a href="/search">Search Movies</a>
+        <a href="/my-ratings">My Ratings</a>
+    </nav>
+
+    <div class="movie-container">
+        <div class="movie-header">
+            {% if movie.poster_path %}
+            <img src="https://image.tmdb.org/t/p/w500{{ movie.poster_path }}" alt="{{ movie.title }}"
+                class="movie-poster">
+            {% endif %}
+            <div class="movie-info">
+                <h1>{{ movie.title }}</h1>
+                <p><strong>Release Date:</strong> {{ movie.release_date }}</p>
+                <p><strong>Rating:</strong> ⭐ {{ movie.vote_average }}/10</p>
+                <p><strong>Overview:</strong> {{ movie.overview }}</p>
+            </div>
+        </div>
+
+        <div class="rating-form">
+            <h2>Rate This Movie</h2>
+            <div id="successMessage" class="success-message"></div>
+            <form id="ratingForm">
+                <div class="form-group">
+                    <label for="rating">Your Rating (0-10):</label>
+                    <input type="number" id="rating" name="rating" min="0" max="10" step="0.5" required>
+                </div>
+                <div class="form-group">
+                    <label for="review">Your Review (optional):</label>
+                    <textarea id="review" name="review" placeholder="What did you think about this movie?"></textarea>
+                </div>
+                <button type="submit" class="btn-submit">Submit Rating</button>
+            </form>
+        </div>
+
+        <div id="existingRatings" style="margin-top: 30px;">
+            <h3>Your Previous Ratings</h3>
+            <div id="ratingsContainer">Loading...</div>
         </div>
     </div>
+
+    <script>
+        const movieId = "{{ movie.id }}";
+        const movieTitle = "{{ movie.title }}";
+        const moviePoster = "{{ movie.poster_path }}";
+
+        // Load existing ratings for this movie
+        async function loadExistingRatings() {
+            try {
+                const response = await fetch(`/api/ratings/movie/${movieId}`);
+                const data = await response.json();
+
+                const container = document.getElementById('ratingsContainer');
+
+                if (data.ratings.length === 0) {
+                    container.innerHTML = '<p>You haven\'t rated this movie yet.</p>';
+                    return;
+                }
+
+                container.innerHTML = data.ratings.map(rating => `
+                    <div style="background: #f8f9fa; padding: 15px; border-radius: 4px; margin-bottom: 10px;">
+                        <strong>⭐ ${rating.rating}/10</strong>
+                        <p>${rating.review || '<em>No review</em>'}</p>
+                        <small>Rated on: ${new Date(rating.created_at).toLocaleDateString()}</small>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading ratings:', error);
+            }
+        }
+
+        // Submit rating form
+        document.getElementById('ratingForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const rating = document.getElementById('rating').value;
+            const review = document.getElementById('review').value;
+
+            try {
+                const response = await fetch('/api/ratings', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        movie_id: movieId,
+                        movie_title: movieTitle,
+                        movie_poster: moviePoster,
+                        rating: parseFloat(rating),
+                        review: review || null
+                    })
+                });
+
+                if (response.ok) {
+                    const successMsg = document.getElementById('successMessage');
+                    successMsg.textContent = 'Rating submitted successfully!';
+                    successMsg.style.display = 'block';
+
+                    // Reset form
+                    document.getElementById('ratingForm').reset();
+
+                    // Reload ratings
+                    loadExistingRatings();
+
+                    // Hide success message after 3 seconds
+                    setTimeout(() => {
+                        successMsg.style.display = 'none';
+                    }, 3000);
+                } else {
+                    alert('Error submitting rating');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error submitting rating');
+            }
+        });
+
+        // Load existing ratings on page load
+        loadExistingRatings();
+    </script>
 </body>
 
 </html>
