@@ -136,13 +136,13 @@ def search_movies(query: str, page: int = 1):
 def cRating(rating: Rating):
     con = sqlite3.connect("movies.db")
     cur = con.cursor()
-    cur.execute("INSTER INTO ratings (movie_id, movie_title, movie_poster, rating, review) VALUES(?, ?, ?, ?, ?)", (rating.movie_id, rating.movie_title, rating.movie_poster, rating.rating, rating.review))
+    cur.execute("INSERT INTO ratings (movie_id, movie_title, movie_poster, rating, review) VALUES(?, ?, ?, ?, ?)", (rating.movie_id, rating.movie_title, rating.movie_poster, rating.rating, rating.review))
     con.commit()
     rating_id = cur.lastrowid
     return {
         "id": rating_id,
         "message": "Rating Created",
-        "rating": rating[dict]
+        "rating": rating.model_dump()
     }
 
 @app.get("/api/ratings")
