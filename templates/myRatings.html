@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Ratings - MovieHub</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-dark: #121212;
+            --bg-elevated: #1a1a1a;
+            --bg-card: #282828;
+            --accent: #1db954;
+            --accent-hover: #1ed760;
+            --text-primary: #ffffff;
+            --text-secondary: #b3b3b3;
+            --text-muted: #6a6a6a;
+            --danger: #e22134;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(180deg, #1a1a1a 0%, #121212 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        nav {
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            padding: 1rem 0;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            animation: slideDown 0.4s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                transform: translateY(-100%);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        nav .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        nav .logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--accent);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: transform 0.3s ease;
+        }
+
+        nav .logo:hover {
+            transform: scale(1.05);
+        }
+
+        nav .logo::before {
+            content: "MH";
+            font-size: 1.5rem;
+            background: var(--accent);
+            color: var(--bg-dark);
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            font-weight: 900;
+        }
+
+        nav ul {
+            list-style: none;
+            display: flex;
+            gap: 2rem;
+            align-items: center;
+        }
+
+        nav a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            padding: 0.5rem 1rem;
+            border-radius: 500px;
+        }
+
+        nav a:hover {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .hero {
+            padding: 3rem 2rem;
+            text-align: center;
+            background: linear-gradient(135deg, rgba(29, 185, 84, 0.1) 0%, rgba(30, 215, 96, 0.05) 100%);
+            border-radius: 12px;
+            margin-bottom: 3rem;
+            position: relative;
+            overflow: hidden;
+            animation: fadeInUp 0.8s ease-out;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(29, 185, 84, 0.1) 0%, transparent 70%);
+            animation: rotate 15s linear infinite;
+        }
+
+        @keyframes rotate {
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .hero h1 {
+            font-size: 3rem;
+            margin-bottom: 0.5rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero p {
+            color: var(--text-secondary);
+            font-size: 1.125rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            padding: 1.5rem;
+            border-radius: 12px;
+            text-align: center;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            animation: fadeInScale 0.6s ease-out backwards;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card:nth-child(1) {
+            animation-delay: 0.1s;
+        }
+
+        .stat-card:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .stat-card:nth-child(3) {
+            animation-delay: 0.3s;
+        }
+
+        @keyframes fadeInScale {
+            from {
+                opacity: 0;
+                transform: scale(0.9);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(29, 185, 84, 0.1) 0%, transparent 50%);
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        .stat-card:hover::before {
+            opacity: 1;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+        }
+
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--accent);
+            margin-bottom: 0.5rem;
+            transition: all 0.3s ease;
+            position: relative;
+            z-index: 1;
+        }
+
+        .stat-card:hover .stat-value {
+            transform: scale(1.1);
+        }
+
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .ratings-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .rating-item {
+            background: var(--bg-card);
+            padding: 1.5rem;
+            border-radius: 12px;
+            display: flex;
+            gap: 1.5rem;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+            animation: fadeInSlide 0.6s ease-out backwards;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .rating-item:nth-child(1) {
+            animation-delay: 0.1s;
+        }
+
+        .rating-item:nth-child(2) {
+            animation-delay: 0.15s;
+        }
+
+        .rating-item:nth-child(3) {
+            animation-delay: 0.2s;
+        }
+
+        .rating-item:nth-child(4) {
+            animation-delay: 0.25s;
+        }
+
+        .rating-item:nth-child(5) {
+            animation-delay: 0.3s;
+        }
+
+        @keyframes fadeInSlide {
+            from {
+                opacity: 0;
+                transform: translateX(-30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .rating-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 4px;
+            background: var(--accent);
+            transform: scaleY(0);
+            transition: transform 0.4s ease;
+        }
+
+        .rating-item:hover::before {
+            transform: scaleY(1);
+        }
+
+        .rating-item:hover {
+            background: #323232;
+            transform: translateX(12px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+        }
+
+        .rating-poster {
+            width: 100px;
+            height: 150px;
+            border-radius: 8px;
+            object-fit: cover;
+            flex-shrink: 0;
+            transition: all 0.4s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .rating-item:hover .rating-poster {
+            transform: scale(1.05) translateY(-4px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .rating-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .rating-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 0.75rem;
+            gap: 1rem;
+        }
+
+        .rating-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            transition: color 0.3s ease;
+        }
+
+        .rating-item:hover .rating-title {
+            color: var(--accent);
+        }
+
+        .rating-actions {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        .rating-score {
+            background: var(--accent);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 500px;
+            font-weight: 700;
+            font-size: 1.125rem;
+            white-space: nowrap;
+            transition: all 0.3s ease;
+        }
+
+        .rating-item:hover .rating-score {
+            transform: scale(1.1) rotate(5deg);
+            box-shadow: 0 4px 12px rgba(29, 185, 84, 0.4);
+        }
+
+        .rating-review {
+            color: var(--text-secondary);
+            margin-bottom: 0.75rem;
+            line-height: 1.6;
+            flex: 1;
+        }
+
+        .rating-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: auto;
+        }
+
+        .rating-date {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+
+        .btn {
+            padding: 0.5rem 1rem;
+            border-radius: 500px;
+            font-weight: 600;
+            text-decoration: none;
+            display: inline-block;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+            font-size: 0.875rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .btn:hover::before {
+            width: 200px;
+            height: 200px;
+        }
+
+        .btn-small {
+            padding: 0.375rem 0.875rem;
+            font-size: 0.8125rem;
+        }
+
+        .btn-danger {
+            background: transparent;
+            color: var(--danger);
+            border: 1px solid var(--danger);
+        }
+
+        .btn-danger:hover {
+            background: var(--danger);
+            color: white;
+            transform: scale(1.05);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: var(--text-secondary);
+            animation: fadeInUp 0.8s ease-out;
+        }
+
+        .empty-state h3 {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .empty-state a {
+            display: inline-block;
+            margin-top: 1.5rem;
+            padding: 0.875rem 2rem;
+            background: var(--accent);
+            color: white;
+            text-decoration: none;
+            border-radius: 500px;
+            font-weight: 700;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .empty-state a::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .empty-state a:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        .empty-state a:hover {
+            background: var(--accent-hover);
+            transform: scale(1.05) translateY(-2px);
+            box-shadow: 0 8px 16px rgba(29, 185, 84, 0.3);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-secondary);
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid var(--bg-card);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .hero h1 {
+                font-size: 2rem;
+            }
+
+            .rating-item {
+                flex-direction: column;
+            }
+
+            .rating-poster {
+                width: 100%;
+                height: auto;
+                max-width: 200px;
+                margin: 0 auto;
+            }
+
+            .rating-header {
+                flex-direction: column;
+                align-items: start;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <nav>
+        <div class="container">
+            <a href="/" class="logo">MovieHub</a>
+            <ul>
+                <li><a href="/">Home</a></li>
+                <li><a href="/search">Search</a></li>
+                <li><a href="/myRatings">My Ratings</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="hero">
+            <h1>My Movie Ratings</h1>
+            <p>Track and manage all your movie ratings in one place</p>
+        </div>
+
+        <div class="stats" id="stats">
+            <div class="stat-card">
+                <div class="stat-value" id="total-ratings">0</div>
+                <div class="stat-label">Total Ratings</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="avg-rating">0.0</div>
+                <div class="stat-label">Average Rating</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="highest-rating">0</div>
+                <div class="stat-label">Highest Rating</div>
+            </div>
+        </div>
+
+        <div id="loading" class="loading">
+            <div class="spinner"></div>
+            <p>Loading your ratings...</p>
+        </div>
+
+        <div id="ratings-container" class="ratings-list" style="display: none;"></div>
+    </div>
+
+    <script>
+        let ratings = [];
+
+        async function loadRatings() {
+            try {
+                const response = await fetch('/api/ratings');
+                const data = await response.json();
+                ratings = data.ratings;
+
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('ratings-container').style.display = 'block';
+
+                if (ratings.length === 0) {
+                    showEmptyState();
+                    return;
+                }
+
+                displayRatings();
+                updateStats();
+            } catch (error) {
+                console.error('Error loading ratings:', error);
+                document.getElementById('loading').innerHTML = '<p>Error loading ratings. Please try again.</p>';
+            }
+        }
+
+        function showEmptyState() {
+            document.getElementById('ratings-container').innerHTML = `
+                <div class="empty-state">
+                    <h3>No Ratings Yet</h3>
+                    <p>Start rating movies to build your collection!</p>
+                    <a href="/search">Discover Movies</a>
+                </div>
+            `;
+        }
+
+        function displayRatings() {
+            const container = document.getElementById('ratings-container');
+
+            container.innerHTML = ratings.map(rating => `
+                <div class="rating-item" onclick="window.location.href='/movie/${rating.movieId}'">
+                    <img src="https://image.tmdb.org/t/p/w200${rating.moviePoster}" 
+                         alt="${rating.movieTitle}" 
+                         class="rating-poster"
+                         onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%22150%22><rect width=%22100%22 height=%22150%22 fill=%22%23333%22/></svg>'">
+                    <div class="rating-content">
+                        <div class="rating-header">
+                            <div class="rating-title">${rating.movieTitle}</div>
+                            <div class="rating-actions" onclick="event.stopPropagation()">
+                                <span class="rating-score">${rating.rating}/10</span>
+                                <button class="btn btn-small btn-danger" onclick="deleteRating(${rating.id})">Delete</button>
+                            </div>
+                        </div>
+                        ${rating.review ? `<p class="rating-review">${rating.review}</p>` : ''}
+                        <div class="rating-footer">
+                            <span class="rating-date">Rated on ${formatDate(rating.createdAt)}</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateStats() {
+            const total = ratings.length;
+            const avgRating = ratings.reduce((sum, r) => sum + r.rating, 0) / total;
+            const highest = Math.max(...ratings.map(r => r.rating));
+
+            document.getElementById('total-ratings').textContent = total;
+            document.getElementById('avg-rating').textContent = avgRating.toFixed(1);
+            document.getElementById('highest-rating').textContent = highest;
+        }
+
+        async function deleteRating(id) {
+            if (!confirm('Are you sure you want to delete this rating?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/ratings/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    ratings = ratings.filter(r => r.id !== id);
+
+                    if (ratings.length === 0) {
+                        showEmptyState();
+                        document.getElementById('total-ratings').textContent = '0';
+                        document.getElementById('avg-rating').textContent = '0.0';
+                        document.getElementById('highest-rating').textContent = '0';
+                    } else {
+                        displayRatings();
+                        updateStats();
+                    }
+                } else {
+                    alert('Failed to delete rating');
+                }
+            } catch (error) {
+                console.error('Error deleting rating:', error);
+                alert('Failed to delete rating');
+            }
+        }
+
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+        }
+
+        loadRatings();
+    </script>
+</body>
+
+</html>
