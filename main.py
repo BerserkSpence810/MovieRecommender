@@ -4,11 +4,11 @@ import pydantic
 import requests
 import os
 import sqlite3
-
 from fastapi import FastAPI, HTTPException, Request, Form
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.exceptions import RequestValidationError
 from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, Field
@@ -23,24 +23,27 @@ def db():
     cur = con.cursor()
     cur.execute("CREATE TABLE IF NOT EXISTS ratings (" \
     "id INTEGER PRIMARY KEY AUTOINCREMENT," \
-    "movie_id INTEGER NOT NULL," \
-    "movie_title TEXT NOT NULL," \
-    "movie_poster TEXT," \
+    "movieId INTEGER NOT NULL," \
+    "movieTitle TEXT NOT NULL," \
+    "moviePoster TEXT," \
     "rating REAL NOT NULL CHECK(rating >= 0 AND rating <= 10)," \
     "review TEXT," \
-    "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP," \
-    "updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)")
+    "createdAt TEXT DEFAULT CURRENT_TIMESTAMP," \
+    "updatedAt TEXT DEFAULT CURRENT_TIMESTAMP)")
     con.commit()
     con.close()
 
 db()
 
 class Rating(BaseModel):
-    movie_id: int
-    movie_title: str
-    movie_poster: Optional[str] = None
+    movieId: int = Field(..., alias='movie_id')
+    movieTitle: str = Field(..., alias='movie_title')
+    moviePoster: Optional[str] = Field(None, alias='movie_poster')
     rating: float = Field(..., ge=0, le=10)
     review: Optional[str] = None
+    
+    class Config:
+        populate_by_name = True
 
 class Update(BaseModel):
     rating: Optional[float] = Field(None, ge=0, le=10)
@@ -61,16 +64,16 @@ async def search(request: Request, query: str = ""):
             data = response.json()
             movies = data.get("results", [])
         else:
-                error = f"API Error: {response.status_code}"
+            error = f"API Error: {response.status_code}"
 
     return templates.TemplateResponse(
         "search.html",
         {"request": request, "movies": movies, "query": query, "error": error}
     )
 
-@app.get("/my-ratings", response_class=HTMLResponse)
+@app.get("/myRatings", response_class=HTMLResponse)
 async def my_ratings_page(request: Request):
-    return templates.TemplateResponse("my_ratings.html", {"request": request})
+    return templates.TemplateResponse("myRatings.html", {"request": request})
 
 @app.get("/api/movie/popular")
 def get_popular_movies(page: int = 1):
@@ -85,10 +88,10 @@ def get_popular_movies(page: int = 1):
         )
     return response.json()
 
-@app.get("/api/movie/{movie_id}")
-def get_movie(movie_id: int):
+@app.get("/api/movie/{movieId}")
+def get_movie(movieId: int):
     response = requests.get(
-        f"{url}/movie/{movie_id}",
+        f"{url}/movie/{movieId}",
         params={"api_key": key}
     )
     if response.status_code != 200:
@@ -98,11 +101,11 @@ def get_movie(movie_id: int):
         )
     return response.json()
 
-@app.get("/movie/{movie_id}", response_class=HTMLResponse)
-async def movie_detail(request: Request, movie_id: int):
+@app.get("/movie/{movieId}", response_class=HTMLResponse)
+async def movie_detail(request: Request, movieId: int):
     try:
         response = requests.get(
-            f"{url}/movie/{movie_id}",
+            f"{url}/movie/{movieId}",
             params={"api_key": key}
         )
         if response.status_code == 200:
@@ -136,9 +139,10 @@ def search_movies(query: str, page: int = 1):
 def cRating(rating: Rating):
     con = sqlite3.connect("movies.db")
     cur = con.cursor()
-    cur.execute("INSERT INTO ratings (movie_id, movie_title, movie_poster, rating, review) VALUES(?, ?, ?, ?, ?)", (rating.movie_id, rating.movie_title, rating.movie_poster, rating.rating, rating.review))
+    cur.execute("INSERT INTO ratings (movieId, movieTitle, moviePoster, rating, review) VALUES(?, ?, ?, ?, ?)", (rating.movieId, rating.movieTitle, rating.moviePoster, rating.rating, rating.review))
     con.commit()
     rating_id = cur.lastrowid
+    con.close()
     return {
         "id": rating_id,
         "message": "Rating Created",
@@ -150,7 +154,7 @@ def getRatings(limit: int = 100, offset: int = 0):
     con = sqlite3.connect("movies.db")
     con.row_factory = sqlite3.Row
     cur = con.cursor()
-    cur.execute("SELECT * FROM ratings ORDER BY created_at DESC LIMIT ? OFFSET ?", (limit, offset))
+    cur.execute("SELECT * FROM ratings ORDER BY createdAt DESC LIMIT ? OFFSET ?", (limit, offset))
 
     ratings = [dict(row) for row in cur.fetchall()]
 
@@ -180,13 +184,13 @@ def get_rating(rating_id: int):
     
     return dict(rating)
 
-@app.get("/api/ratings/movie/{movie_id}")
-def get_ratings_by_movie(movie_id: int):
+@app.get("/api/ratings/movie/{movieId}")
+def get_ratings_by_movie(movieId: int):
     con = sqlite3.connect('movies.db')
     con.row_factory = sqlite3.Row
     cur = con.cursor()
     
-    cur.execute("SELECT * FROM ratings WHERE movie_id = ? ORDER BY created_at DESC", (movie_id,))
+    cur.execute("SELECT * FROM ratings WHERE movieId = ? ORDER BY createdAt DESC", (movieId,))
     ratings = [dict(row) for row in cur.fetchall()]
     con.close()
     
@@ -215,8 +219,9 @@ def update_rating(rating_id: int, rating_update: Update):
     
     if not update_fields:
         con.close()
+        raise HTTPException(status_code=400, detail="No fields to update")
 
-    update_fields.append("updated_at = CURRENT_TIMESTAMP")
+    update_fields.append("updatedAt = CURRENT_TIMESTAMP")
     params.append(rating_id)
     
     query = f"UPDATE ratings SET {', '.join(update_fields)} WHERE id = ?"
