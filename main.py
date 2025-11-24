@@ -4,6 +4,7 @@ import pydantic
 import requests
 import os
 import sqlite3
+import json
 from fastapi import FastAPI, HTTPException, Request, Form
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
@@ -12,6 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, Field
+from openai import OpenAI
 
 app = FastAPI()
 templates = Jinja2Templates(directory="templates")
@@ -74,6 +76,10 @@ async def search(request: Request, query: str = ""):
 @app.get("/myRatings", response_class=HTMLResponse)
 async def my_ratings_page(request: Request):
     return templates.TemplateResponse("myRatings.html", {"request": request})
+
+@app.get("/recommendations", response_class=HTMLResponse)
+async def recommendations_page(request: Request):
+    return templates.TemplateResponse("recommendations.html", {"request": request})
 
 @app.get("/api/movie/popular")
 def get_popular_movies(page: int = 1):
@@ -245,3 +251,100 @@ def delete_rating(rating_id: int):
     con.close()
     
     return {"message": "Rating deleted", "id": rating_id}
+
+@app.get("/api/recommendations")
+def get_recommendations(limit: int = 6):
+    con = sqlite3.connect('movies.db')
+    con.row_factory = sqlite3.Row
+    cur = con.cursor()
+    
+    cur.execute("""
+        SELECT movieTitle, rating, review 
+        FROM ratings 
+        ORDER BY rating DESC, createdAt DESC 
+        LIMIT 20
+    """)
+    
+    user_ratings = [dict(row) for row in cur.fetchall()]
+    con.close()
+    
+    if not user_ratings:
+        raise HTTPException(
+            status_code=404, 
+            detail="No ratings found. Rate some movies first to get recommendations!"
+        )
+    
+    ratings_text = "\n".join([
+        f"- {r['movieTitle']}: {r['rating']}/10" + 
+        (f" - {r['review']}" if r['review'] else "")
+        for r in user_ratings
+    ])
+    
+    api_key = os.environ.get("openKey")
+    if not api_key:
+        raise HTTPException(
+            status_code=500,
+            detail="OpenAI API key not configured. Set openKey environment variable."
+        )
+    
+    client = OpenAI(api_key=api_key)
+    
+    try:
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {
+                    "role": "system",
+                    "content": "You are a movie recommendation expert. Based on the user's ratings, suggest movies they would enjoy. Return ONLY a JSON array of movie titles, nothing else. Example format: [\"The Shawshank Redemption\", \"The Godfather\", \"Inception\"]. Make sure the movie titles are accurate and popular films."
+                },
+                {
+                    "role": "user",
+                    "content": f"Based on these movie ratings, recommend {limit} similar movies I should watch next:\n\n{ratings_text}"
+                }
+            ],
+            temperature=0.7,
+            max_tokens=300
+        )
+        
+        recommendations_text = response.choices[0].message.content.strip()
+        
+        if recommendations_text.startswith("```"):
+            recommendations_text = recommendations_text.split("```")[1]
+            if recommendations_text.startswith("json"):
+                recommendations_text = recommendations_text[4:]
+            recommendations_text = recommendations_text.strip()
+        
+        recommended_titles = json.loads(recommendations_text)
+        
+        recommended_movies = []
+        for title in recommended_titles[:limit]:
+            try:
+                tmdb_response = requests.get(
+                    f"{url}/search/movie",
+                    params={"api_key": key, "query": title, "page": 1}
+                )
+                
+                if tmdb_response.status_code == 200:
+                    results = tmdb_response.json().get("results", [])
+                    if results:
+                        recommended_movies.append(results[0])
+            except Exception as e:
+                print(f"Error searching for {title}: {e}")
+                continue
+        
+        return {
+            "recommendations": recommended_movies,
+            "based_on_ratings": len(user_ratings),
+            "reasoning": "AI analysis of your rating patterns"
+        }
+        
+    except json.JSONDecodeError as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Error parsing AI response: {str(e)}"
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Error generating recommendations: {str(e)}"
+        )
