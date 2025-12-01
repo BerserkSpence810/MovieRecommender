@@ -14,11 +14,17 @@ from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, Field
 from openai import OpenAI
+from dotenv import load_dotenv
+
+load_dotenv()
 
 app = FastAPI()
 templates = Jinja2Templates(directory="templates")
-key = "57a5ec3f9f64d7b951b9f069e4b039b3"
 url = "https://api.themoviedb.org/3"
+
+key = os.environ.get("key")
+if not key:
+    raise ValueError("key not found in .env file")
 
 def db():
     con = sqlite3.connect("movies.db")
@@ -81,6 +87,10 @@ async def my_ratings_page(request: Request):
 async def recommendations_page(request: Request):
     return templates.TemplateResponse("recommendations.html", {"request": request})
 
+@app.get("/stats", response_class=HTMLResponse)
+async def stats_page(request: Request):
+    return templates.TemplateResponse("stats.html", {"request": request})
+
 @app.get("/api/movie/popular")
 def get_popular_movies(page: int = 1):
     response = requests.get(
@@ -98,7 +108,7 @@ def get_popular_movies(page: int = 1):
 def get_movie(movieId: int):
     response = requests.get(
         f"{url}/movie/{movieId}",
-        params={"api_key": key}
+        params={"api_key": key, "append_to_response": "credits"}
     )
     if response.status_code != 200:
         raise HTTPException(
@@ -141,11 +151,13 @@ def search_movies(query: str, page: int = 1):
         )
     return response.json()
 
+#create
 @app.post("/api/ratings")
 def cRating(rating: Rating):
     con = sqlite3.connect("movies.db")
     cur = con.cursor()
-    cur.execute("INSERT INTO ratings (movieId, movieTitle, moviePoster, rating, review) VALUES(?, ?, ?, ?, ?)", (rating.movieId, rating.movieTitle, rating.moviePoster, rating.rating, rating.review))
+    cur.execute("INSERT INTO ratings (movieId, movieTitle, moviePoster, rating, review) VALUES(?, ?, ?, ?, ?)", 
+                (rating.movieId, rating.movieTitle, rating.moviePoster, rating.rating, rating.review))
     con.commit()
     rating_id = cur.lastrowid
     con.close()
@@ -155,6 +167,7 @@ def cRating(rating: Rating):
         "rating": rating.model_dump()
     }
 
+#read
 @app.get("/api/ratings")
 def getRatings(limit: int = 100, offset: int = 0):
     con = sqlite3.connect("movies.db")
@@ -175,6 +188,7 @@ def getRatings(limit: int = 100, offset: int = 0):
         "offset": offset
     }
 
+#read
 @app.get("/api/ratings/{rating_id}")
 def get_rating(rating_id: int):
     con = sqlite3.connect('movies.db')
@@ -190,6 +204,7 @@ def get_rating(rating_id: int):
     
     return dict(rating)
 
+#read
 @app.get("/api/ratings/movie/{movieId}")
 def get_ratings_by_movie(movieId: int):
     con = sqlite3.connect('movies.db')
@@ -202,6 +217,7 @@ def get_ratings_by_movie(movieId: int):
     
     return {"ratings": ratings, "count": len(ratings)}
 
+#update
 @app.put("/api/ratings/{rating_id}")
 def update_rating(rating_id: int, rating_update: Update):
     con = sqlite3.connect('movies.db')
@@ -235,8 +251,9 @@ def update_rating(rating_id: int, rating_update: Update):
     con.commit()
     con.close()
     
-    return {"message": "updated"}
+    return {"message": "Rating updated successfully", "id": rating_id}
 
+#delete
 @app.delete("/api/ratings/{rating_id}")
 def delete_rating(rating_id: int):
     con = sqlite3.connect('movies.db')
@@ -252,6 +269,100 @@ def delete_rating(rating_id: int):
     
     return {"message": "Rating deleted", "id": rating_id}
 
+#stats
+@app.get("/api/stats")
+def get_stats():
+    con = sqlite3.connect('movies.db')
+    con.row_factory = sqlite3.Row
+    cur = con.cursor()
+    cur.execute("SELECT DISTINCT movieId FROM ratings")
+    movie_ids = [row['movieId'] for row in cur.fetchall()]
+    
+    movies_data = []
+    for movie_id in movie_ids:
+        try:
+            response = requests.get(f"{url}/movie/{movie_id}", 
+                                  params={"api_key": key, "append_to_response": "credits"})
+            if response.status_code == 200:
+                movies_data.append(response.json())
+        except:
+            continue
+    
+    #top 5 genre
+    genre_count = {}
+    for movie in movies_data:
+        for genre in movie.get('genres', []):
+            genre_name = genre['name']
+            genre_count[genre_name] = genre_count.get(genre_name, 0) + 1
+    
+    top_genres = sorted(genre_count.items(), key=lambda x: x[1], reverse=True)[:5]
+    
+    #top 5 director
+    director_count = {}
+    for movie in movies_data:
+        credits = movie.get('credits', {})
+        crew = credits.get('crew', [])
+        directors = [c for c in crew if c.get('job') == 'Director']
+        for director in directors:
+            name = director['name']
+            director_count[name] = director_count.get(name, 0) + 1
+    
+    top_directors = sorted(director_count.items(), key=lambda x: x[1], reverse=True)[:5]
+    
+    #average rating by genre
+    genre_ratings = {}
+    genre_counts = {}
+    
+    for movie in movies_data:
+        movie_id = movie['id']
+        cur.execute("SELECT AVG(rating) as avg_rating FROM ratings WHERE movieId = ?", (movie_id,))
+        result = cur.fetchone()
+        avg_rating = result['avg_rating'] if result and result['avg_rating'] else 0
+        
+        for genre in movie.get('genres', []):
+            genre_name = genre['name']
+            if genre_name not in genre_ratings:
+                genre_ratings[genre_name] = 0
+                genre_counts[genre_name] = 0
+            genre_ratings[genre_name] += avg_rating
+            genre_counts[genre_name] += 1
+    
+    avg_by_genre = {genre: genre_ratings[genre]/genre_counts[genre] 
+                    for genre in genre_ratings if genre_counts[genre] > 0}
+    top_rated_genres = sorted(avg_by_genre.items(), key=lambda x: x[1], reverse=True)[:5]
+    
+    #total movies rated
+    cur.execute("SELECT COUNT(DISTINCT movieId) as total FROM ratings")
+    total_movies = cur.fetchone()['total']
+    
+    #rating distribution
+    cur.execute("""
+        SELECT 
+            CASE 
+                WHEN rating >= 0 AND rating < 2 THEN '0-2'
+                WHEN rating >= 2 AND rating < 4 THEN '2-4'
+                WHEN rating >= 4 AND rating < 6 THEN '4-6'
+                WHEN rating >= 6 AND rating < 8 THEN '6-8'
+                WHEN rating >= 8 AND rating <= 10 THEN '8-10'
+            END as range,
+            COUNT(*) as count
+        FROM ratings
+        GROUP BY range
+        ORDER BY range
+    """)
+    rating_distribution = [dict(row) for row in cur.fetchall()]
+    
+    con.close()
+    
+    return {
+        "top_genres": [{"name": g[0], "count": g[1]} for g in top_genres],
+        "top_directors": [{"name": d[0], "count": d[1]} for d in top_directors],
+        "top_rated_genres": [{"name": g[0], "avg_rating": round(g[1], 2)} for g in top_rated_genres],
+        "total_movies_rated": total_movies,
+        "rating_distribution": rating_distribution
+    }
+
+#ai stuff
 @app.get("/api/recommendations")
 def get_recommendations(limit: int = 6):
     con = sqlite3.connect('movies.db')
@@ -280,11 +391,12 @@ def get_recommendations(limit: int = 6):
         for r in user_ratings
     ])
     
-    api_key = os.environ.get("openKey")
+    #test fallback
+    api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("openKey") or os.environ.get("OPENAI_KEY")
     if not api_key:
         raise HTTPException(
             status_code=500,
-            detail="OpenAI API key not configured. Set openKey environment variable."
+            detail="OpenAI API key not configured. Set OPENAI_API_KEY environment variable."
         )
     
     client = OpenAI(api_key=api_key)
@@ -307,6 +419,7 @@ def get_recommendations(limit: int = 6):
         )
         
         recommendations_text = response.choices[0].message.content.strip()
+        print(f"AI Response: {recommendations_text}")
         
         if recommendations_text.startswith("```"):
             recommendations_text = recommendations_text.split("```")[1]
@@ -315,6 +428,7 @@ def get_recommendations(limit: int = 6):
             recommendations_text = recommendations_text.strip()
         
         recommended_titles = json.loads(recommendations_text)
+        print(f"Parsed titles: {recommended_titles}")
         
         recommended_movies = []
         for title in recommended_titles[:limit]:
