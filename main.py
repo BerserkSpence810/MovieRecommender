@@ -392,7 +392,7 @@ def get_recommendations(limit: int = 6):
     ])
     
     #test fallback
-    api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("openKey") or os.environ.get("OPENAI_KEY")
+    api_key = os.environ.get("openKey")
     if not api_key:
         raise HTTPException(
             status_code=500,
